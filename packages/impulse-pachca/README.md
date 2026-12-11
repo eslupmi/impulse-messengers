@@ -86,7 +86,7 @@ python -m pip install ./packages/impulse-pachca
 - Pachca doesn't document a URL for a user's profile page, so the user profile link in the IMPulse UI is empty.
 - The plugin doesn't store thread IDs. Each notification first calls POST `/messages/{id}/thread`, which returns the existing thread if there is one, so every notification costs two requests.
 - Registering the webhook URL at startup needs the bot_self:webhook:write scope, and IMPulse fails to start if the bot doesn't have it.
-- Pachca documents group mentions as `@` followed by a tag name without spaces; the plugin does not guess an encoding for tags containing spaces.
+- Pachca documents group mentions as `@` followed by a tag name without spaces; the plugin does not guess an encoding for tags containing spaces. Pachca reads the mention only up to the first space, so a tag named `test test` is not mentioned, and if another tag is named `test`, that tag is mentioned and its members are notified instead.
 - Pachca enforces per-recipient and global delivery rate limits, plus a rolling daily message quota per chat. The provider uses IMPulse's existing queue and reports API failures; it adds no separate retry service. See [API limits](https://dev.pachca.com/api/limits).
 - OAuth state, login sessions and the configured-user allowlist remain owned by IMPulse. The plugin uses the documented confidential-client flow; PKCE is recommended by Pachca but requires state beyond the existing authentication contract.
 - Development validation used temporary checks with mocked HTTP responses and signed callbacks. Live Pachca delivery, button rendering and OAuth login still need a bot and workspace credentials.

@@ -11,7 +11,8 @@ PACKAGES = Path(__file__).resolve().parents[1] / "packages"
     ("slack", ":snowflake:", ":white_check_mark:"),
     ("mattermost", ":snowflake:", ":white_check_mark:"),
     ("telegram", "❄️", "✅"),
-], ids=["slack", "mattermost", "telegram"])
+    ("pachca", "❄️", "✅"),
+], ids=["slack", "mattermost", "telegram", "pachca"])
 def alert_body(request):
     messenger, snowflake, resolved_icon = request.param
     path = PACKAGES / f"impulse-{messenger}" / "src" / f"impulse_{messenger}" / "resources" / "body.j2"
@@ -26,9 +27,9 @@ def _frozen(alert):
     return {"fingerprint": alert["fingerprint"], "labels": alert["labels"]}
 
 
-def _render(template, alerts, frozen_alerts=None, *, common_labels=None):
+def _render(template, alerts, frozen_alerts=None, *, common_labels=None, incident_status="firing"):
     payload = {"alerts": alerts, "commonLabels": common_labels or {}}
-    incident = {"status": "firing", "assigned_user": "", "assigned_user_id": ""}
+    incident = {"status": incident_status, "assigned_user": "", "assigned_user_id": ""}
     if frozen_alerts is not None:
         incident["frozen_alerts"] = frozen_alerts
     return template.render(payload=payload, incident=incident, parents={}, childs={})
@@ -43,7 +44,7 @@ def test_single_frozen_alert_is_marked_even_without_instance(alert_body, labels,
     template, snowflake, _ = alert_body
     alert = _alert("abc123", **labels)
 
-    rendered = _render(template, [alert], [_frozen(alert)])
+    rendered = _render(template, [alert], [_frozen(alert)], incident_status="resolved")
 
     assert f"{name} {snowflake}" in rendered
 
@@ -83,23 +84,28 @@ def test_missing_frozen_alerts_stay_visible_and_return_without_duplicates(alert_
     assert rendered.count(snowflake) == 2
 
 
-def test_telegram_escapes_saved_labels_of_frozen_alerts():
-    path = PACKAGES / "impulse-telegram/src/impulse_telegram/resources/body.j2"
-    template = Template(path.read_text(encoding="utf-8"), autoescape=True)
+def test_saved_frozen_alerts_keep_provider_escaping(alert_body):
+    template, snowflake, _ = alert_body
     firing = _alert("a", instance="host-1")
     missing = _alert("b", instance="host<2>", zone="west&east")
 
     rendered = _render(template, [firing], [_frozen(missing)])
 
-    assert "host&lt;2&gt; ❄️" in rendered
-    assert "zone=<code>west&amp;east</code>" in rendered
+    if template.environment.autoescape:
+        assert f"host&lt;2&gt; {snowflake}" in rendered
+        assert "zone=<code>west&amp;east</code>" in rendered
+    else:
+        assert f"host<2> {snowflake}" in rendered
+        assert "zone=`west&east`" in rendered
 
 
 def test_old_incident_without_frozen_alerts_renders_as_before(alert_body):
     template, snowflake, _ = alert_body
 
-    rendered = _render(template, [_alert("a", instance="host-1")])
+    alerts = [_alert("a", instance="host-1")]
+    rendered = _render(template, alerts)
 
+    assert _render(template, alerts, []) == rendered
     assert "Instance:" in rendered
     assert "host-1" in rendered
     assert snowflake not in rendered

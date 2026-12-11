@@ -35,7 +35,7 @@ _{{ commonAnnotations.description }}_{% endif %}
 
 **Parent incidents:**
 {%- for parent in parents.values() %}
-    [{{ parent.payload.commonLabels.alertname }}]({{ parent.link | urlencode }})
+    [{{ parent.payload.commonLabels.alertname }}]({{ parent.link }})
 {%- endfor -%}
 {% endif -%}
 {%- if childs %}

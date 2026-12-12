@@ -116,6 +116,11 @@ class SlackProvider:
             # JSON errors can contain the response body or request credentials.
             raise RuntimeError(f'Slack incident update returned an invalid response (HTTP {status})') from None
         if not isinstance(data, dict) or data.get('ok') is not True:
+            # Only expose known codes. Arbitrary response fields can echo credentials.
+            code = data.get('error') if isinstance(data, dict) else None
+            if code in ('message_not_found', 'channel_not_found', 'cant_update_message', 'is_inactive',
+                        'not_in_channel', 'no_permission', 'missing_scope', 'invalid_auth', 'token_revoked'):
+                raise RuntimeError(f'Slack incident update failed (HTTP {status}): {code}')
             raise RuntimeError(f'Slack incident update failed (HTTP {status})')
 
     async def post_notification(self, message: MessageRef, content: NotificationContent) -> DeliveryResult:

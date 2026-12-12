@@ -1,6 +1,6 @@
 """Installed Telegram messenger registration."""
 
-from impulse_messenger_api import ProviderRegistration
+from messenger_api import ProviderRegistration
 
 from . import TelegramProvider
 from .authentication import TelegramAuthentication

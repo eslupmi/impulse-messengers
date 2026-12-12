@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 import jwt
 
-from impulse_messenger_api import AuthenticationError, AuthenticationUser
+from messenger_api import AuthenticationError, AuthenticationUser
 
 
 class TelegramAuthentication:

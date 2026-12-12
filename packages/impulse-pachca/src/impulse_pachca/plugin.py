@@ -1,6 +1,6 @@
 """Installed Pachca messenger registration."""
 
-from impulse_messenger_api import ProviderRegistration
+from messenger_api import ProviderRegistration
 
 from . import PachcaProvider
 from .authentication import PachcaAuthentication

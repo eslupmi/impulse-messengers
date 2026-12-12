@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from impulse_messenger_api import BaseApplicationConfig, BaseUser
+from messenger_api import BaseApplicationConfig, BaseUser
 
 
 class TelegramUser(BaseUser):

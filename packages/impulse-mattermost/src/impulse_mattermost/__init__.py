@@ -6,7 +6,7 @@ from importlib.resources import files
 
 import aiohttp
 
-from impulse_messenger_api import (
+from messenger_api import (
     DeliveryResult, GroupProfile, IncidentPresentation, Interaction, InteractionAction,
     InteractionCommand, InteractionRequest, MessageRef, NotificationContent,
     ProviderContext, ProviderDescriptor, ProviderIdentity, ProviderResponse, REQUIRED_TEMPLATE_NAMES,

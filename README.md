@@ -9,7 +9,7 @@ See the provider's setup, supported features and platform limitations:
 
 Install the library into IMPulse's Python 3.12 environment, then set `messenger.type`
 to its registered name (`pachca`). IMPulse supplies
-`impulse_messenger_api`; these packages use that contract without importing core internals.
+`messenger_api`; these packages use that contract without importing core internals.
 
 ## Build
 

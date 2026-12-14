@@ -1,6 +1,6 @@
 """Installed Slack messenger registration."""
 
-from impulse_messenger_api import ProviderRegistration
+from messenger_api import ProviderRegistration
 
 from . import SlackProvider
 from .authentication import SlackAuthentication

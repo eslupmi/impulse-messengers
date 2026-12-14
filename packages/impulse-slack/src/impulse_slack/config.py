@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 from typing import Literal
-from impulse_messenger_api import BaseApplicationConfig, BaseUser
+from messenger_api import BaseApplicationConfig, BaseUser
 
 class SlackUser(BaseUser):
     id: str

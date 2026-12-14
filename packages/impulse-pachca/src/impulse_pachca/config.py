@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from impulse_messenger_api import BaseApplicationConfig, BaseUser
+from messenger_api import BaseApplicationConfig, BaseUser
 
 
 class PachcaUser(BaseUser):

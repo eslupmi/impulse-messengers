@@ -102,11 +102,18 @@ class MattermostProvider:
     async def update_incident(self, message: IncidentPresentation) -> None:
         response = await self.http.put(
             f'{self.url}/api/v4/posts/{message.thread_id}', headers=self.headers, json=self.payload(message, update=True))
-        try:
-            if not 200 <= response.status < 300:
-                raise RuntimeError(f'Mattermost incident update failed (HTTP {response.status})')
-        finally:
+        if 200 <= response.status < 300:
             response.close()
+            return
+        try:
+            data = await self._read_json(response)
+        except Exception:
+            data = None
+        code = data.get('id') if isinstance(data, dict) else None
+        if code in ('app.post.get.app_error', 'api.post.update_post.permissions_details.app_error',
+                    'api.post.update_post.can_not_update_post_in_deleted.error', 'api.context.permissions.app_error'):
+            raise RuntimeError(f'Mattermost incident update failed (HTTP {response.status}): {code}')
+        raise RuntimeError(f'Mattermost incident update failed (HTTP {response.status})')
 
     async def post_notification(self, message: MessageRef, content: NotificationContent) -> DeliveryResult:
         text = content.text if content.header is None else content.header + '\n' + content.text

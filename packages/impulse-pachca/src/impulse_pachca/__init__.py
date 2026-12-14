@@ -145,7 +145,19 @@ class PachcaProvider:
         response = await self.http.put(f'{self.url}/messages/{message.thread_id}', headers=self.headers, json={
             'message': {'content': self._content(message), 'buttons': self._buttons(message, freeze_menu)},
         })
-        self._check(response, 'incident update')
+        if 200 <= response.status < 300:
+            response.close()
+            return
+        try:
+            data = await self._read_json(response)
+        except Exception:
+            data = None
+        match data:
+            case {'errors': [{'code': code}, *_]} if code in (
+                'not_found', 'message_deleted', 'not_authorized', 'forbidden', 'permission_denied', 'access_denied',
+            ):
+                raise RuntimeError(f'Pachca incident update failed (HTTP {response.status}): {code}')
+        raise RuntimeError(f'Pachca incident update failed (HTTP {response.status})')
 
     async def post_notification(self, message: MessageRef, content: NotificationContent) -> DeliveryResult:
         response = await self.http.post(f'{self.url}/messages/{message.thread_id}/thread', headers=self.headers)

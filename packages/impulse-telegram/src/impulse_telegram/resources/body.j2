@@ -1,9 +1,16 @@
 {%- set commonAnnotations = payload.get("commonAnnotations", {}) -%}
 {%- set groupLabels = payload.get("groupLabels", {}) -%}
 {%- set commonLabels = payload.get("commonLabels", {}) -%}
-{%- set alerts = payload.get("alerts", {}) -%}
+{%- set alerts = payload.get("alerts", []) -%}
 {%- set mark_resolved = incident.status in ["firing", "unknown"] -%}
-{%- if alerts[0].generatorURL %}{% set url = alerts[0].generatorURL %}{% endif -%}
+{%- set frozen_alerts = incident.get("frozen_alerts", []) -%}
+{%- set frozen_fingerprints = frozen_alerts | map(attribute="fingerprint") | list -%}
+{%- set displayed_alerts = alerts -%}
+{%- if frozen_alerts -%}
+    {%- set present_fingerprints = alerts | map(attribute="fingerprint") | list -%}
+    {%- set displayed_alerts = alerts + (frozen_alerts | rejectattr("fingerprint", "in", present_fingerprints) | list) -%}
+{%- endif -%}
+{%- if alerts and alerts[0].generatorURL %}{% set url = alerts[0].generatorURL %}{% endif -%}
 {%- if commonAnnotations.runbook %}{% set runbook = commonAnnotations.runbook %}{% endif -%}
 {%- if commonAnnotations.summary %}<b>{{ commonAnnotations.summary }}</b>  {% endif %}
 {%- if url %}|  <a href="{{ url | e }}">source</a>  {% endif %}
@@ -11,16 +18,24 @@
 {%- if incident.task_link %}|  <a href="{{ incident.task_link | e }}">task</a>{% endif %}
 {%- if commonAnnotations.description %}
 <i>{{ commonAnnotations.description }}</i>{% endif %}
-{%- if alerts | length > 1 %}
+{%- if displayed_alerts | length > 1 %}
 
 <b>Instances:</b>
-{%- for a in alerts %}
-    {{ a.labels.instance }}{% if mark_resolved and a.status == "resolved" %} ✅{% endif %}{% for l in a.labels.keys() if l != 'alertname' and l != 'instance' and l not in commonLabels.keys() -%}{% if loop.first %}  |  {% endif %}{{l}}=<code>{{ a.labels[l] }}</code>{% if not loop.last %}, {% else %}{% if a.annotations.value %}  |  value=<b>{{ a.annotations.value }}</b>{% endif %}{% endif %}{% endfor %}
+{%- for a in displayed_alerts %}
+    {%- set frozen = a.fingerprint in frozen_fingerprints %}
+    {{ a.labels.instance or ((a.labels.alertname or a.fingerprint) if frozen else '') }}{% if mark_resolved and a.status == "resolved" %} ✅{% endif %}{% if frozen %} ❄️{% endif %}{% for l in a.labels.keys() if l != 'alertname' and l != 'instance' and (l not in commonLabels or (frozen and a.labels[l] != commonLabels[l])) -%}{% if loop.first %}  |  {% endif %}{{l}}=<code>{{ a.labels[l] }}</code>{% if not loop.last %}, {% else %}{% if a.annotations and a.annotations.value %}  |  value=<b>{{ a.annotations.value }}</b>{% endif %}{% endif %}{% endfor %}
 {%- endfor -%}
-{%- else %}
-{%- if alerts[0].labels.instance %}
+{%- elif displayed_alerts %}
+{%- set a = displayed_alerts[0] %}
+{%- set frozen = a.fingerprint in frozen_fingerprints %}
+{%- if a.labels.instance or frozen %}
 
-<b>Instance:</b> {{ alerts[0].labels.instance }}{% if mark_resolved and alerts[0].status == "resolved" %} ✅{% endif %}{% if alerts[0].annotations.value %}  |  value=<b>{{ alerts[0].annotations.value }}</b>{% endif -%}
+<b>Instance:</b> {{ a.labels.instance or a.labels.alertname or a.fingerprint }}{% if mark_resolved and a.status == "resolved" %} ✅{% endif %}{% if frozen %} ❄️{% endif %}{% if a.annotations and a.annotations.value %}  |  value=<b>{{ a.annotations.value }}</b>{% endif -%}
+{%- if frozen and not alerts -%}
+    {%- for key, value in a.labels.items() if key not in ('alertname', 'instance') and (key not in commonLabels or commonLabels[key] != value) -%}
+        {{ '  |  ' if loop.first else ', ' }}{{ key }}=<code>{{ value }}</code>
+    {%- endfor -%}
+{%- endif -%}
 {%- endif %}
 {%- endif %}
 {%- if commonLabels | length > 0 %}

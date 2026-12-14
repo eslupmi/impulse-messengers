@@ -1,9 +1,16 @@
 {%- set commonAnnotations = payload.get("commonAnnotations", {}) -%}
 {%- set groupLabels = payload.get("groupLabels", {}) -%}
 {%- set commonLabels = payload.get("commonLabels", {}) -%}
-{%- set alerts = payload.get("alerts", {}) -%}
+{%- set alerts = payload.get("alerts", []) -%}
 {%- set mark_resolved = incident.status in ["firing", "unknown"] -%}
-{%- if alerts[0].generatorURL %}{% set url = alerts[0].generatorURL %}{% endif -%}
+{%- set frozen_alerts = incident.get("frozen_alerts", []) -%}
+{%- set frozen_fingerprints = frozen_alerts | map(attribute="fingerprint") | list -%}
+{%- set displayed_alerts = alerts -%}
+{%- if frozen_alerts -%}
+    {%- set present_fingerprints = alerts | map(attribute="fingerprint") | list -%}
+    {%- set displayed_alerts = alerts + (frozen_alerts | rejectattr("fingerprint", "in", present_fingerprints) | list) -%}
+{%- endif -%}
+{%- if alerts and alerts[0].generatorURL %}{% set url = alerts[0].generatorURL %}{% endif -%}
 {%- if commonAnnotations.runbook %}{% set runbook = commonAnnotations.runbook %}{% endif -%}
 {%- if commonAnnotations.summary %}*{{ commonAnnotations.summary }}*  {% endif %}
 {%- if url %}|  <{{ url }}|source>  {% endif %}
@@ -12,16 +19,24 @@
 {%- if incident.assigned_user_id != "" %}(_assigned to <@{{ incident.assigned_user_id }}>_){% endif %}
 {%- if commonAnnotations.description %}
 _{{ commonAnnotations.description }}_{% endif %}
-{%- if alerts | length > 1 %}
+{%- if displayed_alerts | length > 1 %}
 
 *Instances:*
-{%- for a in alerts %}
-    {{ a.labels.instance }}{% if mark_resolved and a.status == "resolved" %} :white_check_mark:{% endif %}{% for l in a.labels.keys() if l != 'alertname' and l != 'instance' and l not in commonLabels.keys() -%}{% if loop.first %}  |  {% endif %}{{l}}=`{{ a.labels[l] }}`{% if not loop.last %}, {% else %}{% if a.annotations.value %}  |  value=*{{ a.annotations.value }}*{% endif %}{% endif %}{% endfor %}
+{%- for a in displayed_alerts %}
+    {%- set frozen = a.fingerprint in frozen_fingerprints %}
+    {{ a.labels.instance or ((a.labels.alertname or a.fingerprint) if frozen else '') }}{% if mark_resolved and a.status == "resolved" %} :white_check_mark:{% endif %}{% if frozen %} :snowflake:{% endif %}{% for l in a.labels.keys() if l != 'alertname' and l != 'instance' and (l not in commonLabels or (frozen and a.labels[l] != commonLabels[l])) -%}{% if loop.first %}  |  {% endif %}{{l}}=`{{ a.labels[l] }}`{% if not loop.last %}, {% else %}{% if a.annotations and a.annotations.value %}  |  value=*{{ a.annotations.value }}*{% endif %}{% endif %}{% endfor %}
 {%- endfor -%}
-{% else -%}
-{%- if alerts[0].labels.instance %}
+{%- elif displayed_alerts %}
+{%- set a = displayed_alerts[0] %}
+{%- set frozen = a.fingerprint in frozen_fingerprints %}
+{%- if a.labels.instance or frozen %}
 
-*Instance:* {{ alerts[0].labels.instance }}{% if mark_resolved and alerts[0].status == "resolved" %} :white_check_mark:{% endif %}{% if alerts[0].annotations.value %}  |  value=*{{ alerts[0].annotations.value }}*{% endif -%}
+*Instance:* {{ a.labels.instance or a.labels.alertname or a.fingerprint }}{% if mark_resolved and a.status == "resolved" %} :white_check_mark:{% endif %}{% if frozen %} :snowflake:{% endif %}{% if a.annotations and a.annotations.value %}  |  value=*{{ a.annotations.value }}*{% endif -%}
+{%- if frozen and not alerts -%}
+    {%- for key, value in a.labels.items() if key not in ('alertname', 'instance') and (key not in commonLabels or commonLabels[key] != value) -%}
+        {{ '  |  ' if loop.first else ', ' }}{{ key }}=`{{ value }}`
+    {%- endfor -%}
+{%- endif -%}
 {% endif -%}
 {% endif -%}
 {%- if commonLabels | length > 0 %}

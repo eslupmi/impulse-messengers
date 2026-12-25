@@ -29,12 +29,11 @@ class SlackProvider:
         self.url = ((address.strip() if address else '') or 'https://slack.com').rstrip('/')
         self.team = None
         self._token = secrets.get('SLACK_BOT_USER_OAUTH_TOKEN')
-        self._verification_token = secrets.get('SLACK_VERIFICATION_TOKEN')
         self._signing_secret = secrets.get('SLACK_SIGNING_SECRET')
         if not self._token:
             raise ValueError('SLACK_BOT_USER_OAUTH_TOKEN is required')
-        if not (self._verification_token or self._signing_secret):
-            raise ValueError('SLACK_VERIFICATION_TOKEN or SLACK_SIGNING_SECRET is required')
+        if not self._signing_secret:
+            raise ValueError('SLACK_SIGNING_SECRET is required')
         self.headers = {'Content-Type': 'application/json', 'Authorization': f'Bearer {self._token}'}
 
     async def initialize(self, context: ProviderContext) -> ProviderIdentity:
@@ -164,28 +163,22 @@ class SlackProvider:
         return files(__package__).joinpath('resources').joinpath(name + '.j2').read_text(encoding='utf-8')
 
     async def parse_interaction(self, request: InteractionRequest) -> Interaction | ProviderResponse:
-        # Signed installations cannot fall back to an unsigned verification token.
-        if self._signing_secret:
-            headers = {key.lower(): value for key, value in request.headers}
-            timestamp = headers.get('x-slack-request-timestamp', '')
-            try:
-                if abs(int(time.time()) - int(timestamp)) > 300:
-                    return ProviderResponse(status_code=401)
-            except ValueError:
+        headers = {key.lower(): value for key, value in request.headers}
+        timestamp = headers.get('x-slack-request-timestamp', '')
+        try:
+            if abs(int(time.time()) - int(timestamp)) > 300:
                 return ProviderResponse(status_code=401)
-            signature = 'v0=' + hmac.new(self._signing_secret.encode(),
-                b'v0:' + timestamp.encode() + b':' + request.body, hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(signature.encode(), headers.get('x-slack-signature', '').encode()):
-                return ProviderResponse(status_code=401)
+        except ValueError:
+            return ProviderResponse(status_code=401)
+        signature = 'v0=' + hmac.new(self._signing_secret.encode(),
+            b'v0:' + timestamp.encode() + b':' + request.body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature.encode(), headers.get('x-slack-signature', '').encode()):
+            return ProviderResponse(status_code=401)
         try:
             fields = parse_qs(request.body.decode(), keep_blank_values=True)
             payload = json.loads(fields['payload'][0])
             if not isinstance(payload, dict):
                 raise ValueError('payload must be an object')
-            if not self._signing_secret:
-                token = payload.get('token')
-                if not isinstance(token, str) or not self._verification_token or not hmac.compare_digest(token, self._verification_token):
-                    return ProviderResponse(status_code=401)
             ts, actor = payload['message_ts'], payload['user']['id']
             if not isinstance(ts, str) or not ts or not isinstance(actor, str) or not actor:
                 raise ValueError('invalid message or actor')

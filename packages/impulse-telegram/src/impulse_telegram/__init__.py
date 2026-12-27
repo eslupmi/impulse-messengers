@@ -6,7 +6,7 @@ from importlib.resources import files
 
 from aiohttp import ClientConnectionError
 
-from impulse_messenger_api import (
+from messenger_api import (
     DeliveryResult, GroupProfile, IncidentPresentation, Interaction, InteractionAction,
     InteractionCommand, InteractionRequest, MessageRef, NotificationContent, ProviderContext,
     ProviderDescriptor, ProviderIdentity, ProviderResponse, REQUIRED_TEMPLATE_NAMES, SecretResolver, UserProfile,
@@ -95,6 +95,9 @@ class TelegramProvider:
                     and (description == unchanged
                          or (operation == 'editMessageText' and description.startswith(unchanged + ':')))):
                 return
+            code = data.get('error_code')
+            if unchanged and isinstance(code, int) and 400 <= code < 600 and code != status:
+                raise RuntimeError(f'Telegram {operation} failed (HTTP {status}): {code}')
         raise RuntimeError(f'Telegram {operation} failed (HTTP {status})')
 
     async def fetch_user(self, user_id: str | int) -> UserProfile:

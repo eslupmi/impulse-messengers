@@ -1,7 +1,7 @@
 """Mattermost OAuth wire protocol; the core owns HTTP sessions and login policy."""
 from urllib.parse import urlencode
 
-from impulse_messenger_api import AuthenticationError, AuthenticationUser
+from messenger_api import AuthenticationError, AuthenticationUser
 
 
 class MattermostAuthentication:

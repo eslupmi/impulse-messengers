@@ -1,6 +1,6 @@
 """Installed Mattermost messenger registration."""
 
-from impulse_messenger_api import ProviderRegistration
+from messenger_api import ProviderRegistration
 
 from . import MattermostProvider
 from .authentication import MattermostAuthentication

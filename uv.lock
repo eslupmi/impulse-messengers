@@ -236,7 +236,7 @@ wheels = [
 
 [[package]]
 name = "impulse-mattermost"
-version = "3.8.0"
+version = "3.9.0"
 source = { editable = "packages/impulse-mattermost" }
 dependencies = [
     { name = "aiohttp" },
@@ -251,7 +251,7 @@ requires-dist = [
 
 [[package]]
 name = "impulse-messengers-workspace"
-version = "3.8.0"
+version = "3.9.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -304,7 +304,7 @@ test = [
 
 [[package]]
 name = "impulse-pachca"
-version = "3.8.0"
+version = "3.9.0"
 source = { editable = "packages/impulse-pachca" }
 dependencies = [
     { name = "pydantic" },
@@ -315,7 +315,7 @@ requires-dist = [{ name = "pydantic", specifier = "~=2.11.7" }]
 
 [[package]]
 name = "impulse-slack"
-version = "3.8.0"
+version = "3.9.0"
 source = { editable = "packages/impulse-slack" }
 dependencies = [
     { name = "pydantic" },
@@ -326,7 +326,7 @@ requires-dist = [{ name = "pydantic", specifier = "~=2.11.7" }]
 
 [[package]]
 name = "impulse-telegram"
-version = "3.8.0"
+version = "3.9.0"
 source = { editable = "packages/impulse-telegram" }
 dependencies = [
     { name = "pydantic" },
